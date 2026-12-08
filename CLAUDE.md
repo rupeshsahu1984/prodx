@@ -83,6 +83,37 @@ packs/textile     Textile & garment pack
 prototype/        The original clickable HTML prototype (spec, do not edit)
 ```
 
+## Running it
+
+```bash
+pnpm setup            # install, build, create the database, seed the demo tenant
+pnpm dev:api          # :3001    pnpm dev:web  # :3000    pnpm dev:worker
+pnpm verify           # typecheck + test + build — the gate before any commit
+```
+
+Sign in at http://localhost:3000 with tenant `DEMO`, `admin@prodx.demo`,
+`prodx-demo-2026`. Other demo users and what each can see are in `README.md`.
+
+**Tests need a prepared PostgreSQL.** `pnpm db:test:setup` builds `prodx_test`: migrations,
+the `prodx_app` and `prodx_worker` roles, RLS policies and append-only triggers. The
+integration suites deliberately **fail** rather than skip when it is absent — a security test
+that quietly does not run reports success, which is worse than no test.
+
+### Three things that will waste your time otherwise
+
+- **Generate migrations with `prisma migrate diff`, not `migrate dev`.** This environment is
+  non-interactive, and `migrate dev` stops to ask whenever a change looks destructive. Diff
+  against a throwaway shadow database, write the SQL into a new folder under
+  `prisma/migrations/`, and read it before applying.
+- **`apps/web/app/nav.ts` is generated — never edit it.** It comes from `prototype/data.js`
+  via `pnpm --filter @prodx/web nav:generate`, and the map of built screens lives in
+  `apps/web/scripts/generate-nav.mjs`. Hand-maintaining the menu is how it once ended up with
+  25 of 151 modules and no Sales, HR or Quality at all.
+- **`prodx_worker` is the only role with `BYPASSRLS`,** and it exists for one reason: the
+  outbox worker has to find pending messages across every tenant before it knows whose they
+  are. Do not reach for it anywhere else, and do not grant it to a second role — a test in
+  `packages/db/test/worker-role.test.ts` asserts it stays the only one.
+
 ## Conventions
 
 - **Money**: Prisma `Decimal`, never `Float`. Store minor units where the domain demands exactness.
